@@ -17,6 +17,8 @@
 #include "perf_backend.h"
 #include "debug_trace.h"
 
+#include <cstdlib>
+
 #define GETPROC(name, var)                                                                                             \
     if (std::strcmp(#name, var) == 0) {                                                                                \
         return (__eglMustCastToProperFunctionPointerType)name;                                                         \
@@ -1129,9 +1131,19 @@ EGLContext sfpewEglCreateContext(EGLDisplay dpy, EGLConfig config, EGLContext sh
     const SfpewEglContextAttributes attributes =
         sfpewClassifyEglContextAttributes(attrib_list, desktop_api);
 
-    SfpewDebug::Trace("eglCreateContext desktop_api=%d request=%d", desktop_api ? 1 : 0,
-                      static_cast<int>(attributes.request));
-    if (attributes.request == SfpewEglContextRequest::CoreOnly) {
+    // Some backends - GLES implementations that answer desktop EGL requests,
+    // like MobileGlues - accept a desktop Core request but hand back a GLES
+    // context. Dispatching straight to them leaves desktop-only queries such
+    // as glGetIntegerv(GL_DEPTH_BITS) to fail with GL_INVALID_ENUM, which is
+    // exactly how SDL3's context adoption dies on Cleanroom. SFPEW_WRAP_CORE
+    // opts those backends into the wrapper for Core requests too.
+    static const bool wrap_core = [] {
+        const char* value = getenv("SFPEW_WRAP_CORE");
+        return value != nullptr && value[0] != '\0' && value[0] != '0';
+    }();
+    SfpewDebug::Trace("eglCreateContext desktop_api=%d request=%d wrap_core=%d", desktop_api ? 1 : 0,
+                      static_cast<int>(attributes.request), wrap_core ? 1 : 0);
+    if (attributes.request == SfpewEglContextRequest::CoreOnly && !wrap_core) {
         EGLContext context = g_eglFuncs.eglCreateContext(dpy, config, share_context, attrib_list);
         if (context != EGL_NO_CONTEXT)
             sfpewRegisterContextDispatch(context, SfpewContextDispatchMode::BackendDirect);
