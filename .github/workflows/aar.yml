@@ -4,8 +4,6 @@ name: Build AAR
 # the wrapper .so for every ABI the launcher ships (arm64-v8a, armeabi-v7a,
 # x86, x86_64). The plugin APK workflow (apk.yml) is a different artifact.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:

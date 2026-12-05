@@ -3,10 +3,8 @@ name: Plugin APK
 # The SFPEW renderer plugin (android-plugin/): the wrapper and the backends it
 # can run on - the system's GLES/EGL, MobileGlues (main branch) and MobileGL
 # (dev branch) - all built from source here.
+# 手动触发：fork 不需要每次 push 都编插件 APK（它还要拉两个后端源码）。
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 jobs:

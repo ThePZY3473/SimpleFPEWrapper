@@ -1,8 +1,7 @@
 name: CI
+# 手动触发：fork 只用来构建 launcher 用的 AAR，Linux 测试按需再跑。
 on:
-  push:
-    branches: [main, "impl/**"]
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   linux:
