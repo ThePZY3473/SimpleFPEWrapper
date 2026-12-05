@@ -116,6 +116,7 @@ set(SPIRV_CROSS_ENABLE_C_API OFF CACHE BOOL "" FORCE)
 add_subdirectory(3rdparty/SPIRV-Cross EXCLUDE_FROM_ALL)
 
 add_library(${CMAKE_PROJECT_NAME} SHARED
+        SimpleFPEWrapper/android_compat.cpp
         SimpleFPEWrapper/init.cpp
         SimpleFPEWrapper/multidraw.cpp
         SimpleFPEWrapper/getter_version_strings.cpp

@@ -1,0 +1,45 @@
+name: Build AAR
+
+# Produces the launcher-consumable library: SimpleFPEWrapper-release.aar with
+# the wrapper .so for every ABI the launcher ships (arm64-v8a, armeabi-v7a,
+# x86, x86_64). The plugin APK workflow (apk.yml) is a different artifact.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  aar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout SFPEW
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build release AAR (all launcher ABIs)
+        run: |
+          cd android-plugin
+          chmod +x gradlew
+          ./gradlew :SimpleFPEWrapper:assembleRelease \
+            -Psfpew.abis=arm64-v8a,armeabi-v7a,x86,x86_64 \
+            --no-daemon --stacktrace
+
+      - name: Upload AAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: SimpleFPEWrapper-release-aar
+          path: build/outputs/aar/*.aar
+          if-no-files-found: error

@@ -136,14 +136,29 @@ bool framebufferBits(GLenum pname, GLdouble* out) {
     g_glFuncs.glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &framebuffer);
     GLenum attachment;
     if (framebuffer == 0) {
-        // The default framebuffer names its color buffer differently on the
-        // two backends; depth and stencil agree.
+        // The default framebuffer is where the backends disagree the most:
+        // its color attachment is GL_BACK on ES and GL_BACK_LEFT on desktop
+        // (handled below), but depth and stencil have no queryable
+        // attachment on an ES backend at all. MobileGlues answers
+        // GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE for GL_DEPTH/GL_STENCIL with
+        // GL_INVALID_ENUM, and that error survives into the next glGetError()
+        // of a caller that only asked for GL_DEPTH_BITS (SDL3's
+        // SDL_GL_GetAttribute(6) does exactly that and turns it into a failed
+        // context adoption). The wrapper presents a desktop surface, so keep
+        // the desktop convention and never ask the backend for these two: a
+        // window is 24-bit depth and 8-bit stencil, which is also what every
+        // launcher asks EGL for.
+        if (attachment_kind == 1) {
+            *out = 24;
+            return true;
+        }
+        if (attachment_kind == 2) {
+            *out = 8;
+            return true;
+        }
         int major = 0, minor = 0;
         const bool es_backend = sfpewDesktopGLVersion(&major, &minor);
-        attachment = attachment_kind == 1   ? GL_DEPTH
-                     : attachment_kind == 2 ? GL_STENCIL
-                     : es_backend           ? GL_BACK
-                                            : GL_BACK_LEFT;
+        attachment = es_backend ? GL_BACK : GL_BACK_LEFT;
     } else {
         attachment = attachment_kind == 1   ? GL_DEPTH_ATTACHMENT
                      : attachment_kind == 2 ? GL_STENCIL_ATTACHMENT
