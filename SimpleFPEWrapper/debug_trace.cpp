@@ -28,7 +28,7 @@ void init_path() {
 namespace SfpewDebug {
 void Trace(const char* fmt, ...) {
     init_path();
-    if (!g_path[0] || g_lines >= 200) return;
+    if (!g_path[0] || g_lines >= 1000) return;
     FILE* f = fopen(g_path, "a");
     if (!f) return;
     ++g_lines;

@@ -80,7 +80,10 @@ SFPEW_APIENTRY __eglMustCastToProperFunctionPointerType eglGetProcAddress(const 
     if (sfpewAnyBackendDirectContext()) {
         (void)sfpewEnsureBackend();
         if (sfpewCurrentContextDispatch() == SfpewContextDispatchMode::BackendDirect) {
-            SfpewDebug::Trace("eglGetProcAddress %s -> backend (direct context)", name);
+            if (std::strcmp("glGetIntegerv", name) == 0 || std::strcmp("glGetError", name) == 0 ||
+                std::strcmp("glGetString", name) == 0) {
+                SfpewDebug::Trace("eglGetProcAddress %s -> backend (direct context)", name);
+            }
             return g_eglFuncs.eglGetProcAddress != nullptr ? g_eglFuncs.eglGetProcAddress(name) : nullptr;
         }
     }
@@ -1150,7 +1153,7 @@ EGLContext sfpewEglCreateContext(EGLDisplay dpy, EGLConfig config, EGLContext sh
         return context;
     }
 
-    if (attributes.request == SfpewEglContextRequest::Compatibility) {
+    if (attributes.request == SfpewEglContextRequest::Compatibility && !wrap_core) {
         const bool native_compatibility = sfpewCanCreateNativeCompatibilityContext(dpy, config, attrib_list);
         const EGLint* backend_attributes = native_compatibility ? attrib_list : attributes.core_fallback.data();
         EGLContext context = g_eglFuncs.eglCreateContext(dpy, config, share_context, backend_attributes);
@@ -1163,8 +1166,16 @@ EGLContext sfpewEglCreateContext(EGLDisplay dpy, EGLConfig config, EGLContext sh
     }
 
     EGLContext context = g_eglFuncs.eglCreateContext(dpy, config, share_context, attrib_list);
+    if (context == EGL_NO_CONTEXT && !attributes.core_fallback.empty()) {
+        // A backend may refuse the desktop-compatibility attribute list even
+        // though it can host a wrapped context; retry with the Core 3.2 form
+        // the wrapper knows how to emulate.
+        SfpewDebug::Trace("eglCreateContext wrapped retry with core_fallback");
+        context = g_eglFuncs.eglCreateContext(dpy, config, share_context, attributes.core_fallback.data());
+    }
     if (context != EGL_NO_CONTEXT) sfpewRegisterContextDispatch(context, SfpewContextDispatchMode::Wrapped);
-    SfpewDebug::Trace("eglCreateContext wrapped result=%p", reinterpret_cast<void*>(context));
+    SfpewDebug::Trace("eglCreateContext wrapped result=%p mode=%d", reinterpret_cast<void*>(context),
+                      static_cast<int>(sfpewCurrentContextDispatch()));
     return context;
 }
 
