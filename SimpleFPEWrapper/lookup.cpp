@@ -15,6 +15,7 @@
 #include "fpe/drawing1x.h" // sfpewEntryBarrier: the swap must drain the pending batch
 #include "perf_counters.h"
 #include "perf_backend.h"
+#include "debug_trace.h"
 
 #define GETPROC(name, var)                                                                                             \
     if (std::strcmp(#name, var) == 0) {                                                                                \
@@ -77,6 +78,7 @@ SFPEW_APIENTRY __eglMustCastToProperFunctionPointerType eglGetProcAddress(const 
     if (sfpewAnyBackendDirectContext()) {
         (void)sfpewEnsureBackend();
         if (sfpewCurrentContextDispatch() == SfpewContextDispatchMode::BackendDirect) {
+            SfpewDebug::Trace("eglGetProcAddress %s -> backend (direct context)", name);
             return g_eglFuncs.eglGetProcAddress != nullptr ? g_eglFuncs.eglGetProcAddress(name) : nullptr;
         }
     }
@@ -102,6 +104,11 @@ SFPEW_APIENTRY __eglMustCastToProperFunctionPointerType eglGetProcAddress(const 
         return (__eglMustCastToProperFunctionPointerType)sfpewEglSwapBuffersWithDamageEXT;
     }
 
+    if (std::strcmp("glGetIntegerv", name) == 0 || std::strcmp("glGetError", name) == 0) {
+        SfpewDebug::Trace("eglGetProcAddress %s -> wrapper, ctxMode=%d anyDirect=%d", name,
+                          static_cast<int>(sfpewCurrentContextDispatch()),
+                          sfpewAnyBackendDirectContext() ? 1 : 0);
+    }
     GETPROC(glGetError, name)
     GETPROC(glGetString, name)
     GETPROC(glGetStringi, name)
@@ -1122,6 +1129,8 @@ EGLContext sfpewEglCreateContext(EGLDisplay dpy, EGLConfig config, EGLContext sh
     const SfpewEglContextAttributes attributes =
         sfpewClassifyEglContextAttributes(attrib_list, desktop_api);
 
+    SfpewDebug::Trace("eglCreateContext desktop_api=%d request=%d", desktop_api ? 1 : 0,
+                      static_cast<int>(attributes.request));
     if (attributes.request == SfpewEglContextRequest::CoreOnly) {
         EGLContext context = g_eglFuncs.eglCreateContext(dpy, config, share_context, attrib_list);
         if (context != EGL_NO_CONTEXT)
@@ -1143,6 +1152,7 @@ EGLContext sfpewEglCreateContext(EGLDisplay dpy, EGLConfig config, EGLContext sh
 
     EGLContext context = g_eglFuncs.eglCreateContext(dpy, config, share_context, attrib_list);
     if (context != EGL_NO_CONTEXT) sfpewRegisterContextDispatch(context, SfpewContextDispatchMode::Wrapped);
+    SfpewDebug::Trace("eglCreateContext wrapped result=%p", reinterpret_cast<void*>(context));
     return context;
 }
 

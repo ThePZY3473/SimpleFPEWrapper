@@ -11,6 +11,7 @@
 #include "list.h"
 #include "vertexpointer_utils.h"
 #include "../perf_counters.h"
+#include "../debug_trace.h"
 #include <glm/gtc/type_ptr.hpp>
 #include <algorithm>
 #include <cmath>
@@ -127,6 +128,22 @@ bool framebufferBits(GLenum pname, GLdouble* out) {
     }
 
     *out = 0;
+    // Depth and stencil are answered unconditionally: the wrapper presents a
+    // desktop window, so 24/8 is what a legacy frontend (and the launcher's
+    // EGL config request) expects. Asking the backend instead is what broke
+    // SDL3's context adoption on MobileGlues: with no current context the
+    // backend query raised GL_INVALID_ENUM, and SDL_GL_GetAttribute(6) checks
+    // glGetError() right after asking for GL_DEPTH_BITS.
+    if (attachment_kind == 1) {
+        SfpewDebug::Trace("framebufferBits depth -> 24 (pname=0x%x)", pname);
+        *out = 24;
+        return true;
+    }
+    if (attachment_kind == 2) {
+        SfpewDebug::Trace("framebufferBits stencil -> 8 (pname=0x%x)", pname);
+        *out = 8;
+        return true;
+    }
     if (!sfpewEnsureBackend() || g_glFuncs.glGetFramebufferAttachmentParameteriv == nullptr ||
         g_glFuncs.glGetIntegerv == nullptr) {
         return true;
@@ -148,14 +165,6 @@ bool framebufferBits(GLenum pname, GLdouble* out) {
         // the desktop convention and never ask the backend for these two: a
         // window is 24-bit depth and 8-bit stencil, which is also what every
         // launcher asks EGL for.
-        if (attachment_kind == 1) {
-            *out = 24;
-            return true;
-        }
-        if (attachment_kind == 2) {
-            *out = 8;
-            return true;
-        }
         int major = 0, minor = 0;
         const bool es_backend = sfpewDesktopGLVersion(&major, &minor);
         attachment = es_backend ? GL_BACK : GL_BACK_LEFT;
@@ -808,6 +817,7 @@ void glGetDoublev(GLenum pname, GLdouble* params) {
 }
 
 void glGetIntegerv(GLenum pname, GLint* params) {
+    SfpewDebug::Trace("app glGetIntegerv pname=0x%x", pname);
     // A null out-pointer is caller error; GL never throws. Returning quietly
     // here keeps C callers alive (error injection arrives with the S2 error
     // machine).
