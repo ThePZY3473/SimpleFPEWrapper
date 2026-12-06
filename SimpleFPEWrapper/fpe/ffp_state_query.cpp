@@ -11,7 +11,6 @@
 #include "list.h"
 #include "vertexpointer_utils.h"
 #include "../perf_counters.h"
-#include "../debug_trace.h"
 #include <glm/gtc/type_ptr.hpp>
 #include <algorithm>
 #include <cmath>
@@ -135,12 +134,10 @@ bool framebufferBits(GLenum pname, GLdouble* out) {
     // backend query raised GL_INVALID_ENUM, and SDL_GL_GetAttribute(6) checks
     // glGetError() right after asking for GL_DEPTH_BITS.
     if (attachment_kind == 1) {
-        SfpewDebug::Trace("framebufferBits depth -> 24 (pname=0x%x)", pname);
         *out = 24;
         return true;
     }
     if (attachment_kind == 2) {
-        SfpewDebug::Trace("framebufferBits stencil -> 8 (pname=0x%x)", pname);
         *out = 8;
         return true;
     }
@@ -817,7 +814,6 @@ void glGetDoublev(GLenum pname, GLdouble* params) {
 }
 
 void glGetIntegerv(GLenum pname, GLint* params) {
-    SfpewDebug::Trace("app glGetIntegerv pname=0x%x", pname);
     // A null out-pointer is caller error; GL never throws. Returning quietly
     // here keeps C callers alive (error injection arrives with the S2 error
     // machine).

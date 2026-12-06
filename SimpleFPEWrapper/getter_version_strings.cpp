@@ -11,7 +11,6 @@
 #include "log.h"
 #include "version.h"
 #include "fpe/fpe.hpp"
-#include "debug_trace.h"
 
 // The DESKTOP extension surface the wrapper implements. LWJGL-era engines
 // parse this list (not the backend's GL_OES_* one) to switch on their
@@ -98,13 +97,11 @@ GLenum glGetError() {
     auto& state = g_glstate;
     if (state.first_error != GL_NO_ERROR) {
         const GLenum error = state.first_error;
-        SfpewDebug::Trace("app glGetError -> wrapper 0x%x", error);
         state.first_error = GL_NO_ERROR;
         return error;
     }
     if (!sfpewEnsureBackend() || g_glFuncs.glGetError == nullptr) return GL_NO_ERROR;
     const GLenum backendError = g_glFuncs.glGetError();
-    if (backendError != GL_NO_ERROR) SfpewDebug::Trace("app glGetError -> backend 0x%x", backendError);
     return backendError;
 }
 
